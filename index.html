@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFX Version Changer · Zink Tools</title>
+<style>
+:root{
+  --bg:#0e0e11; --bg-2:#131317; --bg-3:#191920; --panel:#16161a;
+  --brd:#26262e; --brd-hi:#3b3b47;
+  --accent:#2f9bff; --accent-hi:#6dbcff; --accent-dim:#1c6fbe; --accent-ink:#04101d;
+  --text:#ededf0; --dim:#a2a2ad; --faint:#6e6e7a;
+  --good:#3ecf8e; --warn:#ffb020; --bad:#ff6b6b;
+  --r:8px; --r-lg:12px;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 16px 64px}
+
+/* header */
+.top{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.logo{width:26px;height:26px;border-radius:6px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:15px}
+.brand{font-weight:800;letter-spacing:.14em;font-size:13px}
+.brand span{color:var(--accent)}
+.crumb{margin-left:auto;font:12px var(--mono);color:var(--faint)}
+.live{display:inline-flex;align-items:center;gap:7px;font:600 11px var(--mono);letter-spacing:.16em;color:var(--accent-hi);text-transform:uppercase}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 rgba(47,155,255,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{to{box-shadow:0 0 0 9px rgba(47,155,255,0)}}
+@media (prefers-reduced-motion:reduce){.live i{animation:none}}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:10px 0 12px;letter-spacing:-.02em;text-wrap:balance}
+.lede{color:var(--dim);max-width:62ch;margin:0 0 26px}
+.lede b{color:var(--text);font-weight:600}
+
+/* layout */
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--brd);border-radius:var(--r-lg);overflow:hidden}
+.ph{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--brd);background:var(--bg-2)}
+.ph h2{margin:0;font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.ph .sp{margin-left:auto}
+.pb{padding:14px}
+
+/* target picker */
+.target{margin-bottom:16px}
+.vers{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+@media (max-width:1100px){.vers{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:460px){.vers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ver{position:relative;background:var(--bg-3);border:1px solid var(--brd);border-radius:var(--r);padding:9px 6px 8px;cursor:pointer;text-align:center;transition:border-color .12s,background .12s}
+.ver:hover{border-color:var(--brd-hi)}
+.ver .n{display:block;font:600 13px var(--sans);white-space:nowrap}
+.ver .c{display:block;font:11px var(--mono);color:var(--faint);margin-top:2px}
+.ver[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.ver[aria-pressed=true] .c{color:var(--accent-ink);opacity:.7}
+.ver.from{border-color:var(--warn)}
+.ver.from::after{content:"FILE";position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--warn);color:#1a1200;font:700 9px var(--mono);letter-spacing:.1em;padding:1px 5px;border-radius:3px}
+.hint{font-size:12.5px;color:var(--faint);margin:10px 0 0}
+
+/* drop zone */
+.drop{border:1.5px dashed var(--brd-hi);border-radius:var(--r);padding:22px 14px;text-align:center;color:var(--dim);transition:border-color .12s,background .12s}
+.drop.over{border-color:var(--accent);background:rgba(47,155,255,.07)}
+.drop strong{display:block;color:var(--text);font-size:15px;margin-bottom:2px}
+.drop .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.btn{background:var(--bg-3);border:1px solid var(--brd-hi);border-radius:var(--r);padding:8px 14px;cursor:pointer;font-weight:600;font-size:13.5px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{background:var(--accent-hi)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12px}
+:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px}
+
+/* file list */
+.files{margin-top:12px;border:1px solid var(--brd);border-radius:var(--r);overflow:hidden;display:none}
+.files.on{display:block}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--brd);cursor:pointer;background:transparent;width:100%;text-align:left;border-left:0;border-right:0;border-bottom:0}
+.frow:first-child{border-top:0}
+.frow:hover{background:var(--bg-2)}
+.frow[aria-current=true]{background:rgba(47,155,255,.09);box-shadow:inset 3px 0 0 var(--accent)}
+.fname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.fmeta{font:12px var(--mono);color:var(--faint);white-space:nowrap}
+.tag{font:600 11px var(--mono);padding:2px 7px;border-radius:4px;white-space:nowrap}
+.tag.go{background:rgba(47,155,255,.15);color:var(--accent-hi)}
+.tag.same{background:rgba(62,207,142,.13);color:var(--good)}
+.tag.err{background:rgba(255,107,107,.13);color:var(--bad)}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.actions label{font-size:13px;color:var(--dim);display:flex;gap:6px;align-items:center;margin-right:auto}
+.summary{font:12.5px var(--mono);color:var(--dim);margin-top:10px;min-height:1.4em}
+
+/* inspector */
+.empty{color:var(--faint);text-align:center;padding:38px 10px;font-size:14px}
+.patch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pv{flex:1 1 130px;background:var(--bg-3);border:1px solid var(--brd);border-radius:var(--r);padding:9px 11px;min-width:0}
+.pv small{display:block;font:600 10px var(--mono);letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
+.pv b{display:block;font-size:17px;margin-top:1px}
+.pv code{font:12px var(--mono);color:var(--dim)}
+.pv.to{border-color:var(--accent-dim)}
+.pv.to b{color:var(--accent-hi)}
+.arrow{color:var(--faint);font-size:18px}
+.sub{font:600 10.5px var(--mono);letter-spacing:.14em;color:var(--faint);text-transform:uppercase;margin:14px 0 6px}
+.hexbox{overflow-x:auto;border:1px solid var(--brd);border-radius:var(--r);background:#0b0b0e}
+.hex{font:12.5px/1.75 var(--mono);padding:9px 11px;margin:0;white-space:pre;color:var(--dim);min-width:max-content}
+.hex .o{color:var(--faint)}
+.hex .a{color:var(--faint)}
+.hex .h{background:var(--warn);color:#1a1200;border-radius:2px;font-weight:700}
+.hex .h.n{background:var(--accent);color:var(--accent-ink)}
+.hex .t{color:var(--text)}
+.tree{font:12.5px/1.7 var(--mono);border:1px solid var(--brd);border-radius:var(--r);max-height:230px;overflow:auto;padding:7px 11px;background:#0b0b0e}
+.tree div{white-space:nowrap;color:var(--dim)}
+.tree .id{color:var(--text)}
+.tree .hd .id{color:var(--warn)}
+.tree .sz{color:var(--faint)}
+.note{font-size:12.5px;color:var(--faint);margin:12px 0 0;border-left:2px solid var(--brd-hi);padding-left:10px}
+.foot{margin-top:22px;color:var(--faint);font-size:12.5px;display:flex;gap:6px 18px;flex-wrap:wrap}
+.foot span::before{content:"◆ ";color:var(--accent-dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">Z</div><div class="brand">ZINK <span>TOOLS</span></div>
+    <div class="crumb">Free Tools / FFX Version Changer</div>
+  </div>
+
+  <div class="live"><i></i>Live tool · runs in your browser</div>
+  <h1>FFX Version Changer</h1>
+  <p class="lede">Got a preset that says it was <b>saved in a newer version of After Effects</b>? Drop the <b>.ffx</b> here, pick the AE version you actually run, and download a copy that opens. Same byte patch as the Zink Tools panel. Your files never leave this page.</p>
+
+  <section class="panel target">
+    <div class="ph"><h2>Target After Effects</h2><span class="sp fmeta" id="targetLabel"></span></div>
+    <div class="pb">
+      <div class="vers" id="vers" role="group" aria-label="Target After Effects version"></div>
+      <p class="hint">The orange FILE marker shows which version the selected preset was saved in.</p>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="ph"><h2>Presets</h2><span class="sp"></span><button class="btn sm" id="clear" hidden>Clear</button></div>
+      <div class="pb">
+        <div class="drop" id="drop">
+          <strong>Drop .ffx presets here</strong>
+          One file or a whole folder's worth.
+          <div class="row">
+            <button class="btn pri" id="pick">Choose files</button>
+            <button class="btn" id="sample">Try a sample</button>
+          </div>
+          <input type="file" id="file" accept=".ffx" multiple hidden>
+        </div>
+        <div class="files" id="files"></div>
+        <div class="actions" id="actions" hidden>
+          <label><input type="checkbox" id="suffix"> Add version to filename</label>
+          <button class="btn" id="dlOne">Download selected</button>
+          <button class="btn pri" id="dlAll">Download all (.zip)</button>
+        </div>
+        <div class="summary" id="summary" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="ph"><h2>Inspector</h2><span class="sp fmeta" id="inspName"></span></div>
+      <div class="pb" id="insp"><div class="empty">Add a preset to see exactly which two bytes change.</div></div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <span>Only the version stamp changes: 2 bytes in the <code>head</code> chunk</span>
+    <span>Originals are never modified</span>
+    <span>No upload, works offline</span>
+  </div>
+</div>
+
+<script id="core">
+/* ---- core: parse + convert (.ffx = big-endian RIFX, form type FaFX) ---- */
+var ZT_VERS = [
+  [88,'CC 2015'],[89,'CC 2017 early'],[90,'CC 2017'],[91,'CC 2018'],[92,'2020 / CC 2019'],
+  [93,'2022'],[94,'2023'],[95,'2024'],[96,'2025'],[97,'2026 Beta']
+];
+function ztVerName(code){
+  for (var i=0;i<ZT_VERS.length;i++) if (ZT_VERS[i][0]===code) return 'AE '+ZT_VERS[i][1];
+  if (code<88) return 'older than CC 2015';
+  return 'newer than 2026 Beta';
+}
+function ztParse(u8){
+  var tag=function(o){return String.fromCharCode(u8[o],u8[o+1],u8[o+2],u8[o+3]);};
+  var u32=function(o){return u8[o]*16777216+(u8[o+1]<<16)+(u8[o+2]<<8)+u8[o+3];};
+  if (u8.length<20) return {ok:false,err:'Too small to be a preset'};
+  if (tag(0)!=='RIFX') return {ok:false,err:'Not an .ffx (no RIFX header)'};
+  if (tag(8)!=='FaFX') return {ok:false,err:'RIFX file, but not an effect preset'};
+  var chunks=[], verOff=-1, total=0;
+  (function walk(start,end,depth){
+    var o=start;
+    while (o+8<=end){
+      var id=tag(o), size=u32(o+4), p=o+8;
+      if (p+size>end) break;
+      total++;
+      var row={id:id,size:size,off:o,depth:depth};
+      if (chunks.length<300) chunks.push(row);
+      if (id==='head' && depth===0 && size>=8 && verOff<0) verOff=p+6;
+      if (id==='LIST' && size>=4){ row.type=tag(p); if (depth<2) walk(p+4,p+size,depth+1); }
+      o=p+size+(size&1);
+    }
+  })(12,u8.length,0);
+  if (verOff<0) return {ok:false,err:'No head chunk found'};
+  return {ok:true,verOff:verOff,ver:(u8[verOff]<<8)|u8[verOff+1],chunks:chunks,total:total};
+}
+function ztConvert(u8,verOff,ver){
+  var out=new Uint8Array(u8);           // copy; original untouched
+  out[verOff]=(ver>>8)&0xff; out[verOff+1]=ver&0xff;
+  return out;
+}
+/* ---- store-only zip ---- */
+var ZT_CRC=(function(){var t=[],n,c,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function ztCrc(u8){var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c=ZT_CRC[(c^u8[i])&0xff]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function ztZip(entries){ // [{name, data:Uint8Array}]
+  var enc=new TextEncoder(), parts=[], central=[], off=0;
+  entries.forEach(function(e){
+    var nm=enc.encode(e.name), crc=ztCrc(e.data), n=e.data.length;
+    var lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true);
+    lh.setUint16(8,0,true); lh.setUint32(10,0x00210000,true); // 1980-01-01
+    lh.setUint32(14,crc,true); lh.setUint32(18,n,true); lh.setUint32(22,n,true);
+    lh.setUint16(26,nm.length,true); lh.setUint16(28,0,true);
+    parts.push(new Uint8Array(lh.buffer),nm,e.data);
+    var ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true);
+    ch.setUint16(10,0,true); ch.setUint32(12,0x00210000,true);
+    ch.setUint32(16,crc,true); ch.setUint32(20,n,true); ch.setUint32(24,n,true);
+    ch.setUint16(28,nm.length,true); ch.setUint32(42,off,true);
+    central.push(new Uint8Array(ch.buffer),nm);
+    off+=30+nm.length+n;
+  });
+  var csize=central.reduce(function(a,p){return a+p.length;},0);
+  var end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,entries.length,true); end.setUint16(10,entries.length,true);
+  end.setUint32(12,csize,true); end.setUint32(16,off,true);
+  return new Blob(parts.concat(central,[new Uint8Array(end.buffer)]),{type:'application/zip'});
+}
+</script>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var el=function(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+  var state={files:[],sel:-1,target:96};
+
+  /* target picker */
+  ZT_VERS.forEach(function(v){
+    var b=el('button','ver'); b.type='button'; b.dataset.v=v[0];
+    b.appendChild(el('span','n',v[1])); b.appendChild(el('span','c','v'+v[0]));
+    b.addEventListener('click',function(){state.target=v[0];render();});
+    $('vers').appendChild(b);
+  });
+
+  function fmtSize(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';}
+  function hex2(n){return (n<16?'0':'')+n.toString(16).toUpperCase();}
+  function hex4(n){return '0x'+hex2(n>>8)+hex2(n&255);}
+
+  function addFiles(list){
+    var arr=[].slice.call(list); if(!arr.length) return;
+    Promise.all(arr.map(function(f){
+      return f.arrayBuffer().then(function(ab){var u8=new Uint8Array(ab);return {name:f.name,u8:u8,p:ztParse(u8)};});
+    })).then(function(items){
+      var first=state.files.length;
+      state.files=state.files.concat(items);
+      state.sel=first; render();
+    });
+  }
+  function sampleFile(){
+    // structure-only stand-in: a real head chunk + one tiny LIST. Shows the patch, is not a usable preset.
+    var head=[0x68,0x65,0x61,0x64, 0,0,0,16, 0,0,0,3, 0,0,0,0x61, 0,0,0,4, 1,0xdd,0,0];
+    var beso=[0x62,0x65,0x73,0x6f, 0,0,0,8, 0,0,0,1, 0,0,0,1];
+    var list=[0x4c,0x49,0x53,0x54, 0,0,0,4+beso.length, 0x62,0x65,0x73,0x63].concat(beso);
+    var body=[0x46,0x61,0x46,0x58].concat(head,list);
+    var u8=new Uint8Array([0x52,0x49,0x46,0x58, 0,0,0,body.length].concat(body));
+    return {name:'Sample (saved in AE 2026 Beta).ffx',u8:u8,p:ztParse(u8),sample:true};
+  }
+
+  function outName(f){
+    if(!$('suffix').checked) return f.name;
+    var label=ztVerName(state.target).replace(/[^A-Za-z0-9]+/g,'');
+    return f.name.replace(/(\.ffx)?$/i,'_'+label+'.ffx');
+  }
+  function save(blob,name){
+    var a=el('a'); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  }
+
+  function render(){
+    var T=state.target, files=state.files, sel=files[state.sel];
+    $('targetLabel').textContent=ztVerName(T)+' · format v'+T;
+    [].forEach.call($('vers').children,function(b){
+      var v=+b.dataset.v;
+      b.setAttribute('aria-pressed',v===T);
+      b.classList.toggle('from',!!(sel&&sel.p.ok&&sel.p.ver===v));
+    });
+
+    /* list */
+    var box=$('files'); box.textContent='';
+    box.classList.toggle('on',files.length>0);
+    var nGo=0,nSame=0,nErr=0;
+    files.forEach(function(f,i){
+      var r=el('button','frow'); r.type='button'; r.setAttribute('aria-current',i===state.sel);
+      r.appendChild(el('span','fname',f.name)); r.title=f.name;
+      r.appendChild(el('span','fmeta',f.p.ok?'v'+f.p.ver+' · '+fmtSize(f.u8.length):fmtSize(f.u8.length)));
+      var t;
+      if(!f.p.ok){t=el('span','tag err','skip');nErr++;}
+      else if(f.p.ver===T){t=el('span','tag same','already v'+T);nSame++;}
+      else{t=el('span','tag go','v'+f.p.ver+' → v'+T);nGo++;}
+      r.appendChild(t);
+      r.addEventListener('click',function(){state.sel=i;render();});
+      box.appendChild(r);
+    });
+    $('actions').hidden=!files.length; $('clear').hidden=!files.length;
+    $('dlOne').disabled=!(sel&&sel.p.ok);
+    $('dlAll').disabled=!(nGo+nSame);
+    $('summary').textContent=files.length?(nGo+' to convert · '+nSame+' already at target'+(nErr?' · '+nErr+' skipped':'')):'';
+
+    /* inspector */
+    var insp=$('insp'); insp.textContent=''; $('inspName').textContent=sel?sel.name:'';
+    if(!sel){insp.appendChild(el('div','empty','Add a preset to see exactly which two bytes change.'));return;}
+    if(!sel.p.ok){insp.appendChild(el('div','empty',sel.p.err+'. This file will be skipped.'));return;}
+    var p=sel.p, same=p.ver===T;
+
+    var patch=el('div','patch');
+    var a=el('div','pv'); a.appendChild(el('small',null,'Saved in')); a.appendChild(el('b',null,ztVerName(p.ver))); a.appendChild(el('code',null,hex4(p.ver)+' · v'+p.ver));
+    var b=el('div','pv to'); b.appendChild(el('small',null,same?'Target (no change)':'Becomes')); b.appendChild(el('b',null,ztVerName(T))); b.appendChild(el('code',null,hex4(T)+' · v'+T));
+    patch.appendChild(a); patch.appendChild(el('span','arrow','→')); patch.appendChild(b);
+    insp.appendChild(patch);
+
+    insp.appendChild(el('div','sub','First bytes of the file · offset '+p.verOff+' is the version'));
+    var pre=el('pre','hex'), n=Math.min(sel.u8.length,48);
+    for(var row=0;row<n;row+=16){
+      pre.appendChild(el('span','o',('0000'+row.toString(16)).slice(-4)+'  '));
+      var asc='';
+      for(var k=row;k<row+16;k++){
+        if(k>=n){pre.appendChild(document.createTextNode('   '));continue;}
+        var isV=(k===p.verOff||k===p.verOff+1), val=sel.u8[k];
+        if(isV&&!same) val=(k===p.verOff)?(T>>8)&255:T&255;
+        pre.appendChild(el('span',isV?('h'+(same?'':' n')):(val?'t':''),hex2(val)));
+        pre.appendChild(document.createTextNode(' '));
+        asc+=(val>=32&&val<127)?String.fromCharCode(val):'.';
+      }
+      pre.appendChild(el('span','a',' '+asc+'\n'));
+    }
+    var hb=el('div','hexbox'); hb.appendChild(pre); insp.appendChild(hb);
+
+    insp.appendChild(el('div','sub','Chunk tree · '+p.total+' chunks'));
+    var tree=el('div','tree');
+    p.chunks.slice(0,80).forEach(function(c){
+      var d=el('div',c.id==='head'&&c.depth===0?'hd':null);
+      d.appendChild(document.createTextNode(new Array(c.depth+1).join('│  ')+'├ '));
+      d.appendChild(el('span','id',c.id+(c.type?' "'+c.type+'"':'')));
+      d.appendChild(el('span','sz','  '+fmtSize(c.size)+(c.id==='head'&&c.depth===0?'  ← version lives here':'')));
+      tree.appendChild(d);
+    });
+    if(p.total>80) tree.appendChild(el('div',null,'… '+(p.total-80)+' more'));
+    insp.appendChild(tree);
+
+    insp.appendChild(el('p','note',sel.sample
+      ?'This sample is a stand-in that only has the header structure. Drop a real preset to convert one.'
+      :(T<p.ver
+        ?'Going to an older AE changes the version stamp only. If the preset uses an effect or parameter that older AE lacks, that part will still be missing.'
+        :'Everything except these two bytes is copied as-is.')));
+  }
+
+  /* events */
+  $('pick').addEventListener('click',function(){$('file').click();});
+  $('file').addEventListener('change',function(e){addFiles(e.target.files);e.target.value='';});
+  $('sample').addEventListener('click',function(){state.files.push(sampleFile());state.sel=state.files.length-1;render();});
+  $('clear').addEventListener('click',function(){state.files=[];state.sel=-1;render();});
+  $('suffix').addEventListener('change',render);
+  var drop=$('drop');
+  ['dragenter','dragover'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();drop.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();if(t==='drop'||e.relatedTarget===null)drop.classList.remove('over');});});
+  document.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files);});
+
+  $('dlOne').addEventListener('click',function(){
+    var f=state.files[state.sel]; if(!f||!f.p.ok) return;
+    save(new Blob([ztConvert(f.u8,f.p.verOff,state.target)],{type:'application/octet-stream'}),outName(f));
+  });
+  $('dlAll').addEventListener('click',function(){
+    var seen={}, entries=[];
+    state.files.forEach(function(f){
+      if(!f.p.ok) return;
+      var nm=outName(f), base=nm, i=2;
+      while(seen[nm.toLowerCase()]) nm=base.replace(/(\.ffx)?$/i,' ('+(i++)+').ffx');
+      seen[nm.toLowerCase()]=1;
+      entries.push({name:nm,data:ztConvert(f.u8,f.p.verOff,state.target)});
+    });
+    if(entries.length) save(ztZip(entries),'ffx_to_v'+state.target+'.zip');
+  });
+
+  window.__zt={state:state,render:render,addFiles:addFiles};
+  render();
+})();
+</script>
+</body>
+</html>
